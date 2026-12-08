@@ -19,13 +19,13 @@ function linkify(text: string): (string | { href: string })[] {
   return out;
 }
 
-function htmlOf(email: EmailFull): string | null {
+export function htmlOf(email: EmailFull): string | null {
   const parts = email.htmlBody.filter((p) => p.type === "text/html" && p.partId);
   if (!parts.length) return null;
   return parts.map((p) => email.bodyValues[p.partId!]?.value ?? "").join("\n");
 }
 
-function textOf(email: EmailFull): string {
+export function textOf(email: EmailFull): string {
   return email.textBody
     .filter((p) => p.partId && p.type.startsWith("text/"))
     .map((p) => email.bodyValues[p.partId!]?.value ?? "")

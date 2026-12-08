@@ -1,3 +1,6 @@
+import { printThread } from "./print.ts";
+import { BlockSenderDialog, useSenderBlock } from "./Blocked.tsx";
+import { useBlockActions } from "./blocked.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { blobUrl } from "./api.ts";
 import { Avatar, Label } from "./Avatar.tsx";
@@ -113,6 +116,20 @@ export function ThreadView({ threadId, narrow, position, currentMailboxId, onBac
   }, [emails, mailboxes]);
   const people = useMemo(() => new Set(emails?.map((e) => e.from?.[0]?.email ?? "")).size, [emails]);
   const flagged = Boolean(emails?.some((e) => e.keywords.$flagged));
+  const sender = useMemo(() => [...(emails ?? [])].reverse().map((e) => e.from?.[0]).find((a) => a && a.email.toLowerCase() !== me.email.toLowerCase()), [emails, me.email]);
+  const block = useSenderBlock(sender?.email);
+  const blockActions = useBlockActions();
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [unblocking, setUnblocking] = useState(false);
+  const unblock = async () => {
+    if (!block) return;
+    setUnblocking(true);
+    try {
+      await blockActions.unblock(block.id);
+    } finally {
+      setUnblocking(false);
+    }
+  };
 
   const toolbarButton = (icon: IconName, label: string, onClick: () => void, disabled = false) => (
     <button type="button" className="ib" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
@@ -148,6 +165,16 @@ export function ThreadView({ threadId, narrow, position, currentMailboxId, onBac
                   <Icon name="spam" size={18} color="var(--text-muted)" />
                   Zgłoś spam
                 </button>
+                {sender && (
+                  <button type="button" role="menuitem" className="mi" style={{ minHeight: 48, fontSize: 15 }} onClick={() => (setMoreOpen(false), block ? void unblock() : setBlockOpen(true))}>
+                    <Icon name="shield" size={18} color="var(--text-muted)" />
+                    {block ? "Odblokuj nadawcę" : "Zablokuj nadawcę"}
+                  </button>
+                )}
+                <button type="button" role="menuitem" className="mi" style={{ minHeight: 48, fontSize: 15 }} onClick={() => (setMoreOpen(false), emails && printThread(emails, me.email))}>
+                  <Icon name="printer" size={18} color="var(--text-muted)" />
+                  Drukuj
+                </button>
                 {onNext && (
                   <button type="button" role="menuitem" className="mi" style={{ minHeight: 48, fontSize: 15 }} onClick={() => (setMoreOpen(false), onNext())}>
                     <Icon name="cright" size={18} color="var(--text-muted)" />
@@ -174,6 +201,7 @@ export function ThreadView({ threadId, narrow, position, currentMailboxId, onBac
         )}
         {toolbarButton("archive", "Archiwizuj (e)", () => actions.archive(ids, currentMailboxId).then(onDone), !emails)}
         {toolbarButton("spam", "Zgłoś spam (!)", () => actions.markSpam(ids).then(onDone), !emails)}
+        {sender && toolbarButton("shield", block ? "Odblokuj nadawcę" : "Zablokuj nadawcę", () => (block ? void unblock() : setBlockOpen(true)), unblocking)}
         {toolbarButton(inTrash ? "xc" : "trash", inTrash ? "Usuń na zawsze (#)" : "Usuń (#)", () => actions.trash(ids, inTrash).then(onDone), !emails)}
         {divider}
         {toolbarButton("mail", "Oznacz jako nieprzeczytane (Shift+U)", () => actions.setSeen(ids, false).then(onDone), !emails)}
@@ -216,11 +244,22 @@ export function ThreadView({ threadId, narrow, position, currentMailboxId, onBac
                   <Star on={flagged} size={22} />
                 </button>
               ) : (
-                <button type="button" className="ib" aria-label="Drukuj wątek" onClick={() => window.print()}>
+                <button type="button" className="ib" aria-label="Drukuj wątek" onClick={() => emails && printThread(emails, me.email)}>
                   <Icon name="printer" size={18} />
                 </button>
               )}
             </div>
+            {block && sender && (
+              <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 8px 8px 12px", marginBottom: 12, borderRadius: 8, background: "var(--warning-soft)", color: "var(--text)", fontSize: 13 }}>
+                <Icon name="shield" size={16} color="var(--text-muted)" />
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {block.address.startsWith("@") ? `Domena ${block.address} jest zablokowana.` : `Nadawca ${block.address} jest zablokowany.`} Nowe wiadomości trafiają do Spamu.
+                </span>
+                <button type="button" className="btn btn-g" style={{ height: 30, fontSize: 13, flex: "none" }} disabled={unblocking} onClick={() => void unblock()}>
+                  Odblokuj
+                </button>
+              </div>
+            )}
             <div className="card" style={mobile ? { display: "flex", flexDirection: "column", borderRadius: 0, margin: "0 -16px", borderLeft: 0, borderRight: 0, borderBottom: 0, ["--msg-p" as string]: "16px" } : { display: "flex", flexDirection: "column", borderRadius: 12 }}>
               {emails.map((email, i) => {
                 if (hidden.has(email.id)) {
@@ -314,6 +353,17 @@ export function ThreadView({ threadId, narrow, position, currentMailboxId, onBac
             </button>
           </div>
         </div>
+      )}
+      {blockOpen && sender && (
+        <BlockSenderDialog
+          name={sender.name ?? null}
+          email={sender.email}
+          onClose={() => setBlockOpen(false)}
+          onBlocked={(moved) => {
+            setBlockOpen(false);
+            if (moved) onDone();
+          }}
+        />
       )}
     </>
   );

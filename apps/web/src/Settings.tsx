@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons.tsx";
 import { SendersPanel } from "./Senders.tsx";
+import { BlockedPanel } from "./Blocked.tsx";
 import { useIdentities, useIdentityActions, type Identity } from "./compose.ts";
 import { setThemePreference, useThemePreference, type ThemePreference } from "./theme.ts";
 import { disablePush, enablePush, pushState, type PushState } from "./push.ts";
@@ -10,12 +11,13 @@ import { useSession } from "./session.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { SAFE_BOTTOM, SAFE_TOP } from "./Mobile.tsx";
 
-export type SettingsTab = "general" | "signature" | "senders" | "notifications" | "accounts";
+export type SettingsTab = "general" | "signature" | "senders" | "blocked" | "notifications" | "accounts";
 
 const TABS: { id: SettingsTab; label: string; icon: IconName }[] = [
   { id: "general", label: "Ogólne", icon: "sliders" },
   { id: "signature", label: "Podpis", icon: "pen" },
   { id: "senders", label: "Adresy nadawcy", icon: "at" },
+  { id: "blocked", label: "Zablokowani", icon: "shield" },
   { id: "notifications", label: "Powiadomienia", icon: "alert" },
   { id: "accounts", label: "Konta", icon: "users" },
 ];
@@ -34,6 +36,7 @@ export function Settings({ onClose, mobile, initialTab = "general" }: { onClose:
       {tab === "general" && <GeneralPanel />}
       {tab === "signature" && <SignaturePanel />}
       {tab === "senders" && <SendersPanel />}
+      {tab === "blocked" && <BlockedPanel />}
       {tab === "notifications" && <NotificationsPanel />}
       {tab === "accounts" && <AccountsPanel onDone={onClose} />}
     </>
